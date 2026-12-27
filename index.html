@@ -155,6 +155,14 @@ var state = {
     rialSellToman: 147700, rialAsOf: 'October 25, 2026 13:01' },
   fetchedAt: '2026-10-25T22:56:00.000Z', stale: true
 };
+try {
+  var cachedState = JSON.parse(localStorage.getItem('stock.cache.v1') || 'null');
+  if (cachedState && cachedState.meta && cachedState.goog) state = cachedState;
+} catch (e) {}
+function saveCache() {
+  if (state.stale) return; // never persist baked fallback
+  try { localStorage.setItem('stock.cache.v1', JSON.stringify(state)); } catch (e) {}
+}
 
 var usdFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 var usd0Fmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 });
@@ -234,6 +242,7 @@ function stockCardHTML(q, extraHTML) {
   return html + (extraHTML || '');
 }
 function render(failed) {
+  saveCache();
   document.getElementById('metaCard').innerHTML = stockCardHTML(state.meta, vestHTML());
   document.getElementById('googCard').innerHTML = stockCardHTML(state.goog, '');
   var btc = state.btc;
