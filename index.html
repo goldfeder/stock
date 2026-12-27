@@ -130,58 +130,6 @@
     <section class="card" id="btcCard" aria-label="Bitcoin"></section>
     <section class="card" id="ratesCard" aria-label="Exchange rates"></section>
 
-    <section class="card finance-frame" aria-label="Finance dashboard">
-      <div class="finance-head">
-        <h2>Finance Dashboard</h2>
-        <p class="sub">Liquid accounts, stock positions &amp; maaser — snapshot as of 27 Dec 2026</p>
-      </div>
-      <div class="finance-body">
-        <div>
-          <p class="fin-label">NET LIQUID</p>
-          <div class="fin-net mono">
-            <span class="ils-big">₪471,381.95</span>
-            <span class="usd-big">$142,962.45</span>
-          </div>
-          <p class="fin-rate mono">Exchange rate in use: $1 = ₪3.2972</p>
-        </div>
-        <div>
-          <p class="fin-label">LIQUID ACCOUNTS</p>
-          <div class="fin-table">
-            <div class="fin-row"><span class="fin-name">Leumi<span class="fin-src">Financy</span></span><span class="fin-amt mono">₪77,952.00<span class="usd">$23,641.57</span></span></div>
-            <div class="fin-row"><span class="fin-name">Leumi — Chani's<span class="fin-src">Manual</span></span><span class="fin-amt mono">₪240,000.00<span class="usd">$72,788.08</span></span></div>
-            <div class="fin-row"><span class="fin-name">Schwab<span class="fin-src">Empower</span></span><span class="fin-amt mono">₪215,306.04<span class="usd">$65,298.81</span></span></div>
-            <div class="fin-row"><span class="fin-name">Flycard<span class="fin-src">Financy</span></span><span class="fin-amt mono neg">−₪15,608.00<span class="usd neg">−$4,733.65</span></span></div>
-            <div class="fin-row"><span class="fin-name">Leumi card<span class="fin-src">Financy</span></span><span class="fin-amt mono neg">−₪2,899.00<span class="usd neg">−$879.22</span></span></div>
-            <div class="fin-row"><span class="fin-name">Barclaycard<span class="fin-src">Empower</span></span><span class="fin-amt mono neg">−₪23,320.25<span class="usd neg">−$7,072.65</span></span></div>
-            <div class="fin-row"><span class="fin-name">Amex Platinum<span class="fin-src">Empower</span></span><span class="fin-amt mono neg">−₪20,048.85<span class="usd neg">−$6,080.49</span></span></div>
-            <div class="fin-row"><span class="fin-name">Cash</span><span class="fin-amt mono">₪533,258.04<span class="usd">$161,728.46</span></span></div>
-            <div class="fin-row"><span class="fin-name">Cards owed</span><span class="fin-amt mono neg">−₪61,876.10<span class="usd neg">−$18,766.01</span></span></div>
-            <div class="fin-row total"><span class="fin-name">NET</span><span class="fin-amt mono">₪471,381.95<span class="usd">$142,962.45</span></span></div>
-          </div>
-        </div>
-        <div class="fin-sub">
-          <p class="fin-label">STOCK</p>
-          <h3>Google (GOOG)</h3>
-          <p class="fin-detail">155 shares × $289.20 · Basis $144.79 · Basis taxed at 50%, gain above basis at 25%</p>
-          <div class="fin-table">
-            <div class="fin-row"><span class="fin-name">Gross value</span><span class="fin-amt mono">₪147,802.21<span class="usd">$44,826.00</span></span></div>
-            <div class="fin-row"><span class="fin-name">Estimated tax</span><span class="fin-amt mono neg">−₪55,450.11<span class="usd neg">−$16,817.11</span></span></div>
-            <div class="fin-row total"><span class="fin-name">NET of tax</span><span class="fin-amt mono">₪92,352.11<span class="usd">$28,008.89</span></span></div>
-          </div>
-          <h3 style="margin-top:.75rem">Meta (META)</h3>
-          <p class="fin-detail">0 shares × $736.89 · Gross value ₪0.00 / $0.00 · No basis on file — gross only, no tax estimate.</p>
-        </div>
-        <div class="fin-sub">
-          <p class="fin-label">MAASER OWED</p>
-          <div class="fin-net mono">
-            <span style="font-size:24px;line-height:30px;font-weight:600">₪122,390.60</span>
-            <span class="usd-big">= $37,119.07 at the rate above</span>
-          </div>
-          <p class="fin-detail">Income/Maaser sheet · 2026</p>
-        </div>
-        <p class="fin-foot">Snapshot figures from the Finance Dashboard (US accounts via Empower, Israeli accounts via Financy) as of 27 Dec 2026 — open the Finance PWA to refresh them.</p>
-      </div>
-    </section>
 
     <p class="note" id="errors" hidden></p>
     <p class="note">Sources: market quotes via TradingView (Yahoo Finance when reachable) · sparklines are the past month of daily closes, rolled forward by each quote · USD/ILS via ExchangeRate-API · Rial sell rate via <a href="https://www.bonbast.com" target="_blank" rel="noreferrer">bonbast.com</a> · Bitcoin via CoinGecko (Coinbase if CoinGecko is rate-limited). Prices refresh in your browser on open and every minute.</p>
@@ -524,33 +472,13 @@ function fetchBtc(failed) {
     })
     .catch(function () { failed.push('Bitcoin'); });
 }
+var BONBAST_URL = 'https://script.google.com/macros/s/AKfycbzz3vNUO9M6vXSBldokdTBdd2caCy9GQLhAVybtWZNcXg6Da1QvOcs5AkaNEsbcOTnP/exec';
 function fetchBonbastOnce() {
-  var relays = [
-    function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); },
-    function (u) { return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u); }
-  ];
-  function relayed(url, opts) {
-    function attempt(i) {
-      if (i >= relays.length) return Promise.reject(new Error('relays failed'));
-      return fetchT(relays[i](url), opts, 8000).catch(function () { return attempt(i + 1); });
-    }
-    return attempt(0);
-  }
-  return relayed('https://www.bonbast.com/', {})
-    .then(function (r) { return r.text(); })
-    .then(function (html) {
-      var m = html.match(/param:\s*"([^"]+)"/);
-      if (!m) throw new Error('no bonbast token');
-      return relayed('https://www.bonbast.com/json', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded',
-          'X-Requested-With': 'XMLHttpRequest' },
-        body: 'param=' + encodeURIComponent(m[1])
-      }).then(function (r) { return r.json(); });
-    })
+  return fetchT(BONBAST_URL, {}, 12000)
+    .then(function (r) { return r.json(); })
     .then(function (j) {
-      var sell = Number(j.usd1); // sell only; usd2 (buy) never read
-      if (!isFinite(sell) || sell <= 0) throw new Error('bad bonbast');
+      var sell = Number(j && j.usd1); // sell only; buy never read
+      if (!j || !j.ok || !isFinite(sell) || sell <= 0) throw new Error('bad bonbast');
       state.rates.rialSellToman = sell;
       state.rates.rialAsOf = j.last_modified || state.rates.rialAsOf;
     });

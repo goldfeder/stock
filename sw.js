@@ -1,6 +1,6 @@
 // Cache-first for the app shell so launches are instant; live price APIs
 // are cross-origin and stale-while-revalidate only caches same-origin GETs.
-var CACHE = 'stock-v1';
+var CACHE = 'stock-v2';
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
     return c.addAll(['./', './index.html']);
