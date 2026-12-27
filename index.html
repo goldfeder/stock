@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f2">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c1210">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Stocks">
+<link rel="canonical" href="https://goldfeder.github.io/stock/">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<title>Stock Dashboard</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f7f2; --surface: #ffffff; --text: #14201b; --dim: #6b7a72;
+    --border: #dde3dc; --accent: #0b6e4f; --amber: #b45309; --amber-bg: #fdf6e9;
+    --gain: #0b6e4f; --loss: #c2410c; --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c1210; --surface: #151d19; --text: #eef4f0; --dim: #94a69b;
+      --border: #26322b; --accent: #34c98e; --amber: #f0b45a; --amber-bg: #2a2113;
+      --gain: #34c98e; --loss: #f08a5d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding-top: env(safe-area-inset-top);
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  main { margin: 0 auto; width: 100%; max-width: 42rem; padding: 0 1rem 2rem; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: .75rem; padding-top: 1rem;
+  }
+  .status { font-size: 12px; color: var(--dim); margin: 0; }
+  .refresh-btn {
+    flex-shrink: 0; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); padding: .5rem 1rem;
+    font-size: 14px; font-weight: 500; cursor: pointer;
+  }
+  .refresh-btn:disabled { opacity: .5; cursor: default; }
+  .cards { margin-top: 1rem; display: flex; flex-direction: column; gap: 1rem; }
+  .card {
+    border-radius: var(--radius); border: 1px solid var(--border);
+    background: var(--surface); padding: 1rem;
+  }
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+  .card h2 { font-size: 16px; font-weight: 600; letter-spacing: .02em; margin: 0; }
+  .card .sub { font-size: 12px; color: var(--dim); margin: 2px 0 0; }
+  .price-row { margin-top: .75rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; }
+  .price { font-size: 30px; line-height: 36px; font-weight: 600; }
+  .ils { margin: .25rem 0 0; font-size: 18px; line-height: 28px; color: var(--dim); }
+  .change { font-size: 14px; font-weight: 500; }
+  .change .delta { color: var(--dim); }
+  .up { color: var(--gain); } .down { color: var(--loss); }
+  .meta-line { margin: .5rem 0 0; font-size: 12px; color: var(--dim); }
+  .vest { margin-top: 1rem; border-radius: 8px; padding: .75rem; background: var(--amber-bg); }
+  .vest .label { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--amber); margin: 0; }
+  .vest .values { margin: .25rem 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; }
+  .vest .usd { font-size: 20px; line-height: 28px; font-weight: 600; }
+  .vest .ils { font-size: 16px; color: var(--dim); margin: 0; }
+  .rates { margin-top: .75rem; display: flex; flex-direction: column; gap: 1rem; }
+  .rates dt { font-size: 12px; color: var(--dim); }
+  .rates dd { margin: 2px 0 0; }
+  .rate-main { font-size: 20px; line-height: 28px; font-weight: 500; }
+  .rate-sub { font-size: 14px; color: var(--dim); }
+  .rate-block + .rate-block { border-top: 1px solid var(--border); padding-top: .75rem; }
+  .note { font-size: 12px; color: var(--dim); margin: 0; }
+  .note a { color: inherit; }
+  .finance-frame { padding: 0; overflow: hidden; }
+  .finance-head { padding: 1rem 1rem .75rem; border-bottom: 1px solid var(--border); }
+  .finance-body { padding: 1rem; display: flex; flex-direction: column; gap: 1rem; }
+  .fin-net { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; }
+  .ils-big { font-size: 30px; line-height: 36px; font-weight: 600; }
+  .usd-big { font-size: 18px; color: var(--dim); }
+  .fin-label { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--dim); margin: 0; }
+  .fin-rate { font-size: 14px; margin: .25rem 0 0; }
+  .fin-table { display: flex; flex-direction: column; }
+  .fin-row {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: .75rem; padding: .4rem 0; border-top: 1px solid var(--border);
+  }
+  .fin-row:first-child { border-top: none; }
+  .fin-name { font-size: 14px; min-width: 0; }
+  .fin-src { font-size: 11px; color: var(--dim); margin-left: .4rem; white-space: nowrap; }
+  .fin-amt { text-align: right; font-size: 14px; white-space: nowrap; }
+  .fin-amt .usd { color: var(--dim); font-size: 13px; margin-left: .5rem; }
+  .fin-row.total { font-weight: 600; }
+  .fin-row.total .usd { color: var(--text); font-size: 14px; }
+  .neg { color: var(--loss); }
+  .fin-sub { border-top: 1px solid var(--border); padding-top: .75rem; }
+  .fin-sub h3 { font-size: 14px; font-weight: 600; margin: 0 0 .25rem; }
+  .fin-detail { font-size: 12px; color: var(--dim); margin: .15rem 0 0; }
+  .fin-foot { font-size: 12px; color: var(--dim); margin: 0; }
+  .unavailable { margin-top: .75rem; font-size: 14px; color: var(--dim); }
+  .stale-tag { color: var(--loss); font-weight: 600; }
+</style>
+<script>
+  // Standalone guard: strip /index.html so the home-screen app keeps a clean URL.
+  if ((window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) &&
+      /\/index\.html$/.test(location.pathname)) {
+    location.replace(location.pathname.replace(/\/index\.html$/, '/') + location.search + location.hash);
+  }
+  // No pinch zoom (iOS Safari ignores user-scalable=no on its own).
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  document.addEventListener('touchmove', function (e) {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+</script>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <p class="status" id="status" aria-live="polite">Loading prices…</p>
+    <button type="button" class="refresh-btn" id="refreshBtn" aria-label="Refresh prices">Refresh</button>
+  </div>
+  <div class="cards">
+    <section class="card" id="metaCard" aria-label="Meta Platforms stock"></section>
+    <section class="card" id="googCard" aria-label="Alphabet stock"></section>
+    <section class="card" id="btcCard" aria-label="Bitcoin"></section>
+    <section class="card" id="ratesCard" aria-label="Exchange rates"></section>
+
+    <section class="card finance-frame" aria-label="Finance dashboard">
+      <div class="finance-head">
+        <h2>Finance Dashboard</h2>
+        <p class="sub">Liquid accounts, stock positions &amp; maaser — snapshot as of 27 Dec 2026</p>
+      </div>
+      <div class="finance-body">
+        <div>
+          <p class="fin-label">NET LIQUID</p>
+          <div class="fin-net mono">
+            <span class="ils-big">₪471,381.95</span>
+            <span class="usd-big">$142,962.45</span>
+          </div>
+          <p class="fin-rate mono">Exchange rate in use: $1 = ₪3.2972</p>
+        </div>
+        <div>
+          <p class="fin-label">LIQUID ACCOUNTS</p>
+          <div class="fin-table">
+            <div class="fin-row"><span class="fin-name">Leumi<span class="fin-src">Financy</span></span><span class="fin-amt mono">₪77,952.00<span class="usd">$23,641.57</span></span></div>
+            <div class="fin-row"><span class="fin-name">Leumi — Chani's<span class="fin-src">Manual</span></span><span class="fin-amt mono">₪240,000.00<span class="usd">$72,788.08</span></span></div>
+            <div class="fin-row"><span class="fin-name">Schwab<span class="fin-src">Empower</span></span><span class="fin-amt mono">₪215,306.04<span class="usd">$65,298.81</span></span></div>
+            <div class="fin-row"><span class="fin-name">Flycard<span class="fin-src">Financy</span></span><span class="fin-amt mono neg">−₪15,608.00<span class="usd neg">−$4,733.65</span></span></div>
+            <div class="fin-row"><span class="fin-name">Leumi card<span class="fin-src">Financy</span></span><span class="fin-amt mono neg">−₪2,899.00<span class="usd neg">−$879.22</span></span></div>
+            <div class="fin-row"><span class="fin-name">Barclaycard<span class="fin-src">Empower</span></span><span class="fin-amt mono neg">−₪23,320.25<span class="usd neg">−$7,072.65</span></span></div>
+            <div class="fin-row"><span class="fin-name">Amex Platinum<span class="fin-src">Empower</span></span><span class="fin-amt mono neg">−₪20,048.85<span class="usd neg">−$6,080.49</span></span></div>
+            <div class="fin-row"><span class="fin-name">Cash</span><span class="fin-amt mono">₪533,258.04<span class="usd">$161,728.46</span></span></div>
+            <div class="fin-row"><span class="fin-name">Cards owed</span><span class="fin-amt mono neg">−₪61,876.10<span class="usd neg">−$18,766.01</span></span></div>
+            <div class="fin-row total"><span class="fin-name">NET</span><span class="fin-amt mono">₪471,381.95<span class="usd">$142,962.45</span></span></div>
+          </div>
+        </div>
+        <div class="fin-sub">
+          <p class="fin-label">STOCK</p>
+          <h3>Google (GOOG)</h3>
+          <p class="fin-detail">155 shares × $289.20 · Basis $144.79 · Basis taxed at 50%, gain above basis at 25%</p>
+          <div class="fin-table">
+            <div class="fin-row"><span class="fin-name">Gross value</span><span class="fin-amt mono">₪147,802.21<span class="usd">$44,826.00</span></span></div>
+            <div class="fin-row"><span class="fin-name">Estimated tax</span><span class="fin-amt mono neg">−₪55,450.11<span class="usd neg">−$16,817.11</span></span></div>
+            <div class="fin-row total"><span class="fin-name">NET of tax</span><span class="fin-amt mono">₪92,352.11<span class="usd">$28,008.89</span></span></div>
+          </div>
+          <h3 style="margin-top:.75rem">Meta (META)</h3>
+          <p class="fin-detail">0 shares × $736.89 · Gross value ₪0.00 / $0.00 · No basis on file — gross only, no tax estimate.</p>
+        </div>
+        <div class="fin-sub">
+          <p class="fin-label">MAASER OWED</p>
+          <div class="fin-net mono">
+            <span style="font-size:24px;line-height:30px;font-weight:600">₪122,390.60</span>
+            <span class="usd-big">= $37,119.07 at the rate above</span>
+          </div>
+          <p class="fin-detail">Income/Maaser sheet · 2026</p>
+        </div>
+        <p class="fin-foot">Snapshot figures from the Finance Dashboard (US accounts via Empower, Israeli accounts via Financy) as of 27 Dec 2026 — open the Finance PWA to refresh them.</p>
+      </div>
+    </section>
+
+    <p class="note" id="errors" hidden></p>
+    <p class="note">Sources: market quotes via TradingView (Yahoo Finance when reachable) · sparklines are the past month of daily closes, rolled forward by each quote · USD/ILS via ExchangeRate-API · Rial sell rate via <a href="https://www.bonbast.com" target="_blank" rel="noreferrer">bonbast.com</a> · Bitcoin via CoinGecko (Coinbase if CoinGecko is rate-limited). Prices refresh in your browser on open and every minute.</p>
+    <p class="note">This dashboard on its own, outside the Muse chat: <a href="https://goldfeder.github.io/stock/" target="_blank" rel="noopener">goldfeder.github.io/stock</a><br>To pin it: open that address in Safari, tap Share, then “Add to Home Screen”.</p>
+  </div>
+</main>
+<script>
+'use strict';
+// Baked snapshot (25 Oct 2026) — first paint and fallback when sources fail.
+// Live JS overwrites market cards within seconds; Finance card above is frozen HTML.
+var state = {
+  meta: { symbol: 'META', name: 'Meta Platforms, Inc.', priceUsd: 642.62, change: -6.23,
+    changePercent: -0.96, high: 648.04, low: 633.27, asOf: '2026-10-23T20:00:00.000Z',
+    sparkline: [777.59,751.66,715.62,738.79,725.18,725.93,728.08,741.90,738.88,721.31,720.89,718.67,742.96,762.50,737.54,736.72,709.33,705.44,694.25,697.52,648.85,642.62],
+    sparklineAsOf: '2026-10-23' },
+  goog: { symbol: 'GOOG', name: 'Alphabet Inc.', priceUsd: 317.28, change: -3.48,
+    changePercent: -1.08, high: 321.23, low: 316.99, asOf: '2026-10-23T20:00:00.000Z',
+    delayed: true,
+    sparkline: [339.01,341.08,339.16,337.32,340.74,334.93,340.35,343.83,344.59,347.37,344.86,347.86,348.97,349.52,343.65,344.91,336.91,340.16,336.40,330.95,320.76,317.28],
+    sparklineAsOf: '2026-10-23' },
+  btc: { priceUsd: 80457, asOf: '2026-10-25T22:56:00.000Z' },
+  rates: { usdIls: 3.11, fxAsOf: '2026-10-25T00:00:01.000Z',
+    rialSellToman: 147700, rialAsOf: 'October 25, 2026 13:01' },
+  fetchedAt: '2026-10-25T22:56:00.000Z', stale: true
+};
+
+var usdFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+var usd0Fmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+var ilsFmt = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+var ils0Fmt = new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+var intFmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function ilsOf(usd) {
+  if (usd == null || !state.rates.usdIls) return null;
+  return usd * state.rates.usdIls;
+}
+function fmtIls(usd) { var v = ilsOf(usd); return v == null ? '₪ —' : '₪' + ilsFmt.format(v); }
+function fmtTime(iso) {
+  if (!iso) return '';
+  try {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', day: 'numeric',
+      month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
+  } catch (e) { return ''; }
+}
+function fmtClock(iso) {
+  if (!iso) return '';
+  try {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit',
+      minute: '2-digit', second: '2-digit', hour12: false }).format(new Date(iso));
+  } catch (e) { return ''; }
+}
+function sparklineSVG(points, up) {
+  if (!points || points.length < 2) return '';
+  var w = 96, h = 28, min = Math.min.apply(null, points), max = Math.max.apply(null, points);
+  var range = (max - min) || 1;
+  var coords = points.map(function (p, i) {
+    var x = (i / (points.length - 1)) * w;
+    var y = 25 - ((p - min) / range) * 22;
+    return x.toFixed(1) + ',' + y.toFixed(1);
+  }).join(' ');
+  return '<svg width="96" height="28" viewBox="0 0 96 28" aria-hidden="true">' +
+    '<polyline fill="none" stroke="var(--' + (up ? 'gain' : 'loss') + ')" stroke-width="1.5" ' +
+    'stroke-linejoin="round" stroke-linecap="round" points="' + coords + '"/></svg>';
+}
+function vestHTML() {
+  var html = '<div class="vest"><p class="label">NEXT VEST VALUE · 171 × PRICE ÷ 2</p>';
+  if (state.meta && state.meta.priceUsd != null) {
+    var vestUsd = (171 * state.meta.priceUsd) / 2;
+    html += '<div class="values mono"><span class="usd">' + usdFmt.format(vestUsd) + '</span>' +
+      '<span class="ils">' + fmtIls(vestUsd) + '</span></div>';
+  } else {
+    html += '<p class="unavailable">Needs the META price.</p>';
+  }
+  return html + '</div>';
+}
+function stockCardHTML(q, extraHTML) {
+  var up = q && q.changePercent != null && q.changePercent >= 0;
+  var html = '<div class="card-head"><div><h2>' + esc(q.symbol) + '</h2>' +
+    '<p class="sub">' + esc(q.name) + '</p></div>' +
+    sparklineSVG(q.sparkline, up) + '</div>';
+  if (!q || q.priceUsd == null) {
+    return html + '<p class="unavailable">Quote unavailable.</p>' + (extraHTML || '');
+  }
+  var arrow = up ? '▲' : '▼';
+  var delta = (q.change >= 0 ? '+$' : '−$') + Math.abs(q.change).toFixed(2);
+  html += '<div class="price-row mono"><span class="price">' + usdFmt.format(q.priceUsd) + '</span>' +
+    '<span class="change ' + (up ? 'up' : 'down') + '">' + arrow + ' ' +
+    Math.abs(q.changePercent).toFixed(2) + '% <span class="delta">(' + delta + ')</span></span></div>';
+  html += '<p class="ils mono">' + fmtIls(q.priceUsd) + '</p>';
+  var meta = 'Day ' + usdFmt.format(q.low) + ' – ' + usdFmt.format(q.high) +
+    ' · as of ' + fmtTime(q.asOf);
+  if (q.stalePrevClose) {
+    meta += ' <span class="stale-tag">STALE — previous session’s close while the market is open</span>';
+  } else if (q.delayed && !state.stale) {
+    meta += ' · delayed ~15 min (TradingView)';
+  }
+  html += '<p class="meta-line">' + meta + '</p>';
+  return html + (extraHTML || '');
+}
+function render(failed) {
+  document.getElementById('metaCard').innerHTML = stockCardHTML(state.meta, vestHTML());
+  document.getElementById('googCard').innerHTML = stockCardHTML(state.goog, '');
+  var btc = state.btc;
+  document.getElementById('btcCard').innerHTML =
+    '<div class="card-head"><div><h2>BTC</h2><p class="sub">Bitcoin</p></div></div>' +
+    (btc && btc.priceUsd != null
+      ? '<div class="price-row mono"><span class="price">' + usd0Fmt.format(btc.priceUsd) + '</span></div>' +
+        '<p class="ils mono">' + (ilsOf(btc.priceUsd) == null ? '₪ —' : '₪' + ils0Fmt.format(ilsOf(btc.priceUsd))) + '</p>'
+      : '<p class="unavailable">Bitcoin price unavailable.</p>');
+  var r = state.rates;
+  var rial = r.rialSellToman;
+  document.getElementById('ratesCard').innerHTML =
+    '<h2>Exchange rates</h2><dl class="rates">' +
+    '<div class="rate-block"><dt>US Dollar → Shekel</dt>' +
+    '<dd class="rate-main mono">' + (r.usdIls ? '1 USD = ₪' + r.usdIls.toFixed(4) : '—') + '</dd>' +
+    '<dd class="rate-sub mono">' + (r.usdIls ? '₪1 = $' + (1 / r.usdIls).toFixed(4) + ' · ' + fmtTime(r.fxAsOf) : '—') + '</dd></div>' +
+    '<div class="rate-block"><dt>US Dollar → Iranian Rial · Bonbast free market, sell</dt>' +
+    '<dd class="rate-main mono">' + (rial ? '1 USD = ' + intFmt.format(rial) + ' Toman = ' + intFmt.format(rial * 10) + ' Rial' : '—') + '</dd>' +
+    '<dd class="rate-sub mono">' + (rial ? 'Bonbast · ' + esc(r.rialAsOf || '') : '—') + '</dd></div></dl>';
+  var errEl = document.getElementById('errors');
+  if (failed && failed.length) {
+    errEl.hidden = false;
+    errEl.textContent = 'Some sources didn’t respond: ' + failed.join(' · ');
+  } else {
+    errEl.hidden = true;
+    errEl.textContent = '';
+  }
+  var statusEl = document.getElementById('status');
+  if (refreshing) {
+    statusEl.textContent = 'Refreshing… · last refreshed ' + fmtClock(state.fetchedAt);
+  } else if (state.fetchedAt) {
+    statusEl.textContent = 'Last refreshed: ' + fmtClock(state.fetchedAt) +
+      (state.stale ? ' · showing last known values' : '') + ' · auto-refreshes every minute';
+  } else {
+    statusEl.textContent = 'Auto-refreshes every minute';
+  }
+}
+
+// --- Fetch helpers -------------------------------------------------------
+function fetchT(url, opts, timeoutMs) {
+  opts = opts || {};
+  var ctrl = ('AbortController' in window) ? new AbortController() : null;
+  var timer = null;
+  if (ctrl) {
+    opts.signal = ctrl.signal;
+    timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || 12000);
+  }
+  if (!('cache' in opts)) opts.cache = 'no-store';
+  return fetch(url, opts).then(function (resp) {
+    if (timer) clearTimeout(timer);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return resp;
+  }, function (err) {
+    if (timer) clearTimeout(timer);
+    throw err;
+  });
+}
+function nyParts(date) {
+  var parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York',
+    weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(date);
+  var o = {};
+  parts.forEach(function (p) { o[p.type] = p.value; });
+  return o;
+}
+function marketInSession(now) {
+  var p = nyParts(now);
+  if (p.weekday === 'Sat' || p.weekday === 'Sun') return false;
+  var mins = parseInt(p.hour, 10) * 60 + parseInt(p.minute, 10);
+  return mins >= 570 && mins < 960; // 09:30–16:00 ET
+}
+function nyDateKey(date) {
+  var p = nyParts(date);
+  return p.year + '-' + p.month + '-' + p.day;
+}
+function lastSessionCloseISO(now) {
+  var t = new Date(now.getTime());
+  for (var i = 0; i < 24 * 7; i++) {
+    var p = nyParts(t);
+    var mins = parseInt(p.hour, 10) * 60 + parseInt(p.minute, 10);
+    if (p.weekday !== 'Sat' && p.weekday !== 'Sun' && mins >= 960) return t.toISOString();
+    t = new Date(t.getTime() - 3600000);
+  }
+  return now.toISOString();
+}
+function rollSparkline(q, price, sessionDay) {
+  var pts = (q.sparkline || []).slice();
+  if (!pts.length) return { sparkline: [price], sparklineAsOf: sessionDay };
+  if (q.sparklineAsOf && sessionDay > q.sparklineAsOf) pts.push(price);
+  else pts[pts.length - 1] = price;
+  return { sparkline: pts.slice(-30), sparklineAsOf: sessionDay };
+}
+function isStalePrevClose(asOf, now) {
+  return marketInSession(now) && nyDateKey(new Date(asOf)) !== nyDateKey(now);
+}
+
+// TradingView primary quote.
+function fetchTradingView(sym) {
+  var url = 'https://scanner.tradingview.com/symbol?symbol=NASDAQ%3A' + sym +
+    '&fields=close,change,high,low&no_404=true';
+  return fetchT(url, {}, 9000).then(function (r) { return r.json(); }).then(function (j) {
+    var close = Number(j.close), pct = Number(j.change);
+    if (!isFinite(close) || !isFinite(pct)) throw new Error('bad quote');
+    var prev = close / (1 + pct / 100);
+    var now = new Date();
+    var asOf = marketInSession(now)
+      ? new Date(now.getTime() - 900000).toISOString()
+      : lastSessionCloseISO(now);
+    return { priceUsd: close, change: close - prev, changePercent: pct,
+      high: Number(j.high), low: Number(j.low), asOf: asOf, delayed: true };
+  });
+}
+// Yahoo upgrade via public relays.
+function fetchYahoo(sym) {
+  var target = 'https://query2.finance.yahoo.com/v8/finance/chart/' + sym +
+    '?range=1mo&interval=1d&nocache=' + Date.now();
+  var relays = [
+    'https://api.allorigins.win/raw?url=' + encodeURIComponent(target),
+    'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(target)
+  ];
+  function attempt(i) {
+    if (i >= relays.length) return Promise.reject(new Error('relays failed'));
+    return fetchT(relays[i], {}, 8000).then(function (r) { return r.json(); })
+      .catch(function () { return attempt(i + 1); });
+  }
+  return attempt(0).then(function (j) {
+    var result = j && j.chart && j.chart.result && j.chart.result[0];
+    if (!result || !result.meta) throw new Error('bad yahoo');
+    var m = result.meta;
+    var price = Number(m.regularMarketPrice);
+    if (!isFinite(price)) throw new Error('bad yahoo price');
+    var closes = [];
+    try {
+      closes = result.indicators.quote[0].close.filter(function (v) {
+        return typeof v === 'number' && isFinite(v);
+      }).slice(-30);
+    } catch (e) { closes = []; }
+    var pct = m.regularMarketChangePercent != null ? Number(m.regularMarketChangePercent)
+      : (m.fulldayChangePercent != null ? Number(m.fulldayChangePercent) : null);
+    var change = m.fulldayChange != null ? Number(m.fulldayChange) : null;
+    var prevClose = m.chartPreviousClose != null ? Number(m.chartPreviousClose)
+      : (m.previousClose != null ? Number(m.previousClose) : null);
+    if (change == null && prevClose) change = price - prevClose;
+    if (pct == null && prevClose) pct = ((price - prevClose) / prevClose) * 100;
+    if (change == null && pct != null) change = price - price / (1 + pct / 100);
+    return { priceUsd: price, change: change, changePercent: pct,
+      high: Number(m.regularMarketDayHigh), low: Number(m.regularMarketDayLow),
+      asOf: m.regularMarketTime ? new Date(m.regularMarketTime * 1000).toISOString()
+        : new Date().toISOString(),
+      name: m.longName || m.shortName || null, closes: closes };
+  });
+}
+function applyQuote(key, quote, round) {
+  var now = new Date();
+  var cur = state[key];
+  var sessionDay = nyDateKey(new Date(quote.asOf));
+  var rolled = quote.closes && quote.closes.length >= 2
+    ? { sparkline: quote.closes.slice(-30), sparklineAsOf: sessionDay }
+    : rollSparkline(cur, quote.priceUsd, sessionDay);
+  state[key] = {
+    symbol: cur.symbol, name: quote.name || cur.name,
+    priceUsd: quote.priceUsd, change: quote.change, changePercent: quote.changePercent,
+    high: quote.high, low: quote.low, asOf: quote.asOf,
+    delayed: !!quote.delayed,
+    stalePrevClose: isStalePrevClose(quote.asOf, now),
+    sparkline: rolled.sparkline, sparklineAsOf: rolled.sparklineAsOf,
+    _round: round
+  };
+}
+function fetchStock(key, sym, round, failed) {
+  var settled = false;
+  return new Promise(function (resolve) {
+    function settle(ok) {
+      if (settled) return;
+      settled = true;
+      if (!ok) failed.push(sym);
+      resolve(ok);
+    }
+    fetchTradingView(sym).then(function (q) {
+      if (round === roundId) { applyQuote(key, q, round); render(failed); }
+      settle(true);
+    }).catch(function () { /* Yahoo may still land */ });
+    fetchYahoo(sym).then(function (q) {
+      if (round === roundId) {
+        var cur = state[key];
+        if (!cur.asOf || new Date(q.asOf) >= new Date(cur.asOf) || cur._round !== round) {
+          applyQuote(key, q, round);
+          render(failed);
+        }
+      }
+      settle(true);
+    }).catch(function () {
+      // Give TradingView a chance to settle first; if neither lands, fail.
+      setTimeout(function () { settle(false); }, 9500);
+    });
+  });
+}
+function fetchFx(failed) {
+  return fetchT('https://api.exchangerate-api.com/v4/latest/USD').then(function (r) { return r.json(); })
+    .then(function (j) {
+      var rate = j && j.rates && Number(j.rates.ILS);
+      if (!isFinite(rate)) throw new Error('bad fx');
+      state.rates.usdIls = rate;
+      state.rates.fxAsOf = j.time_last_updated
+        ? new Date(j.time_last_updated * 1000).toISOString()
+        : (j.date ? new Date(j.date + 'T00:00:00Z').toISOString() : new Date().toISOString());
+    })
+    .catch(function () {
+      return fetchT('https://open.er-api.com/v6/latest/USD').then(function (r) { return r.json(); })
+        .then(function (j) {
+          var rate = j && j.rates && Number(j.rates.ILS);
+          if (!isFinite(rate)) throw new Error('bad fx');
+          state.rates.usdIls = rate;
+          state.rates.fxAsOf = j.time_last_update_unix
+            ? new Date(j.time_last_update_unix * 1000).toISOString() : new Date().toISOString();
+        });
+    })
+    .catch(function () { failed.push('USD/ILS rate'); });
+}
+function fetchBtc(failed) {
+  return fetchT('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd')
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      var price = j && j.bitcoin && Number(j.bitcoin.usd);
+      if (!isFinite(price)) throw new Error('bad btc');
+      state.btc = { priceUsd: price, asOf: new Date().toISOString() };
+    })
+    .catch(function () {
+      return fetchT('https://api.coinbase.com/v2/prices/BTC-USD/spot')
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var price = j && j.data && Number(j.data.amount);
+          if (!isFinite(price)) throw new Error('bad btc');
+          state.btc = { priceUsd: price, asOf: new Date().toISOString() };
+        });
+    })
+    .catch(function () { failed.push('Bitcoin'); });
+}
+function fetchBonbastOnce() {
+  var relays = [
+    function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); },
+    function (u) { return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u); }
+  ];
+  function relayed(url, opts) {
+    function attempt(i) {
+      if (i >= relays.length) return Promise.reject(new Error('relays failed'));
+      return fetchT(relays[i](url), opts, 8000).catch(function () { return attempt(i + 1); });
+    }
+    return attempt(0);
+  }
+  return relayed('https://www.bonbast.com/', {})
+    .then(function (r) { return r.text(); })
+    .then(function (html) {
+      var m = html.match(/param:\s*"([^"]+)"/);
+      if (!m) throw new Error('no bonbast token');
+      return relayed('https://www.bonbast.com/json', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Requested-With': 'XMLHttpRequest' },
+        body: 'param=' + encodeURIComponent(m[1])
+      }).then(function (r) { return r.json(); });
+    })
+    .then(function (j) {
+      var sell = Number(j.usd1); // sell only; usd2 (buy) never read
+      if (!isFinite(sell) || sell <= 0) throw new Error('bad bonbast');
+      state.rates.rialSellToman = sell;
+      state.rates.rialAsOf = j.last_modified || state.rates.rialAsOf;
+    });
+}
+function fetchBonbast(failed) {
+  return fetchBonbastOnce().catch(function () {
+    return new Promise(function (res) { setTimeout(res, 1500); })
+      .then(fetchBonbastOnce);
+  }).catch(function () { failed.push('Bonbast'); });
+}
+
+// --- Refresh orchestration ----------------------------------------------
+var refreshing = false;
+var roundId = 0;
+var retryTimer = null;
+function refresh() {
+  if (refreshing) return;
+  refreshing = true;
+  var round = ++roundId;
+  var btn = document.getElementById('refreshBtn');
+  btn.disabled = true;
+  btn.textContent = 'Refreshing…';
+  var failed = [];
+  render(failed);
+  // Bonbast runs alongside, non-blocking; patches/removes its own error.
+  fetchBonbast(failed).then(function () { render(failed); });
+  var stocksOk = 0;
+  var jobs = [
+    fetchFx(failed).then(function () { render(failed); }),
+    fetchBtc(failed).then(function () { render(failed); }),
+    fetchStock('meta', 'META', round, failed).then(function (ok) {
+      if (ok) stocksOk++; render(failed);
+    }),
+    fetchStock('goog', 'GOOG', round, failed).then(function (ok) {
+      if (ok) stocksOk++; render(failed);
+    })
+  ];
+  Promise.all(jobs).then(function () {
+    refreshing = false;
+    btn.disabled = false;
+    btn.textContent = 'Refresh';
+    if (stocksOk === 2) {
+      state.fetchedAt = new Date().toISOString();
+      state.stale = false;
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    } else {
+      state.stale = true;
+      if (!retryTimer && document.visibilityState === 'visible') {
+        retryTimer = setTimeout(function () { retryTimer = null; refresh(); }, 20000);
+      }
+    }
+    render(failed);
+  });
+}
+document.getElementById('refreshBtn').addEventListener('click', refresh);
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible') refresh();
+});
+render([]);
+refresh();
+setInterval(refresh, 60000);
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+}
+</script>
+</body>
+</html>
