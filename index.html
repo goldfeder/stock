@@ -126,7 +126,6 @@
   </div>
   <div class="cards">
     <section class="card" id="metaCard" aria-label="Meta Platforms stock"></section>
-    <section class="card" id="googCard" aria-label="Alphabet stock"></section>
     <section class="card" id="btcCard" aria-label="Bitcoin"></section>
     <section class="card" id="ratesCard" aria-label="Exchange rates"></section>
 
@@ -145,23 +144,18 @@ var state = {
     changePercent: -0.96, high: 648.04, low: 633.27, asOf: '2026-10-23T20:00:00.000Z',
     sparkline: [777.59,751.66,715.62,738.79,725.18,725.93,728.08,741.90,738.88,721.31,720.89,718.67,742.96,762.50,737.54,736.72,709.33,705.44,694.25,697.52,648.85,642.62],
     sparklineAsOf: '2026-10-23' },
-  goog: { symbol: 'GOOG', name: 'Alphabet Inc.', priceUsd: 317.28, change: -3.48,
-    changePercent: -1.08, high: 321.23, low: 316.99, asOf: '2026-10-23T20:00:00.000Z',
-    delayed: true,
-    sparkline: [339.01,341.08,339.16,337.32,340.74,334.93,340.35,343.83,344.59,347.37,344.86,347.86,348.97,349.52,343.65,344.91,336.91,340.16,336.40,330.95,320.76,317.28],
-    sparklineAsOf: '2026-10-23' },
   btc: { priceUsd: 80457, asOf: '2026-10-25T22:56:00.000Z' },
   rates: { usdIls: 3.11, fxAsOf: '2026-10-25T00:00:01.000Z',
     rialSellToman: 147700, rialAsOf: 'October 25, 2026 13:01' },
   fetchedAt: '2026-10-25T22:56:00.000Z', stale: true
 };
 try {
-  var cachedState = JSON.parse(localStorage.getItem('stock.cache.v1') || 'null');
-  if (cachedState && cachedState.meta && cachedState.goog) state = cachedState;
+  var cachedState = JSON.parse(localStorage.getItem('stock.cache.v2') || 'null');
+  if (cachedState && cachedState.meta) state = cachedState;
 } catch (e) {}
 function saveCache() {
   if (state.stale) return; // never persist baked fallback
-  try { localStorage.setItem('stock.cache.v1', JSON.stringify(state)); } catch (e) {}
+  try { localStorage.setItem('stock.cache.v2', JSON.stringify(state)); } catch (e) {}
 }
 
 var usdFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -244,7 +238,6 @@ function stockCardHTML(q, extraHTML) {
 function render(failed) {
   saveCache();
   document.getElementById('metaCard').innerHTML = stockCardHTML(state.meta, vestHTML());
-  document.getElementById('googCard').innerHTML = stockCardHTML(state.goog, '');
   var btc = state.btc;
   document.getElementById('btcCard').innerHTML =
     '<div class="card-head"><div><h2>BTC</h2><p class="sub">Bitcoin</p></div></div>' +
@@ -520,16 +513,13 @@ function refresh() {
     fetchBtc(failed).then(function () { render(failed); }),
     fetchStock('meta', 'META', round, failed).then(function (ok) {
       if (ok) stocksOk++; render(failed);
-    }),
-    fetchStock('goog', 'GOOG', round, failed).then(function (ok) {
-      if (ok) stocksOk++; render(failed);
     })
   ];
   Promise.all(jobs).then(function () {
     refreshing = false;
     btn.disabled = false;
     btn.textContent = 'Refresh';
-    if (stocksOk === 2) {
+    if (stocksOk === 1) {
       state.fetchedAt = new Date().toISOString();
       state.stale = false;
       if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
